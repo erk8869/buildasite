@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/sync-vendor.yml'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,16 +16,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Fetch and verify JSZip
+      - name: Assemble icons from chunks
         run: |
           set -euo pipefail
-          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js -o vendor/jszip.min.js
-          echo "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e  vendor/jszip.min.js" | sha256sum -c -
+          if [ ! -d .asset-chunks ]; then echo "No chunks to assemble"; exit 0; fi
+          cat .asset-chunks/apple-* | base64 -d > icons/apple-touch-icon.png
+          cat .asset-chunks/i192-* | base64 -d > icons/icon-192.png
+          cat .asset-chunks/i512-* | base64 -d > icons/icon-512.png
+          cat .asset-chunks/mask-* | base64 -d > icons/icon-maskable-512.png
+          echo "a093216cb566cf64e60ecd087b2e5fe1e2365ddc4b6d4a853726701de29fe4f2  icons/apple-touch-icon.png" | sha256sum -c -
+          echo "8ed8f617c3592997892041c0f092404ff4c37637c11757b3d832ace5de1b704b  icons/icon-192.png" | sha256sum -c -
+          echo "60f9f33109b864f75338ab1464e8542732f8f8743d16ec48312992c7cde39cfb  icons/icon-512.png" | sha256sum -c -
+          echo "a828a0e2101f34ea59bd73c6faeefae1155a107ec3dd55614dc39be93c770841  icons/icon-maskable-512.png" | sha256sum -c -
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add vendor/jszip.min.js
+          if [ ! -d .asset-chunks ]; then echo "Nothing to commit"; exit 0; fi
+          git add icons
           if git diff --cached --quiet; then echo "No change"; exit 0; fi
-          git commit -m "Add vendored JSZip 3.10.1"
+          git commit -m "Add PWA icons"
           git push origin HEAD:main
